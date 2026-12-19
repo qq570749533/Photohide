@@ -31,7 +31,7 @@
 
 - `PhotoHook.m`：最终钩子源码
 - `Makefile`：Theos 库工程，`ARCHS = arm64e`，安装到 `/Library/MobileSubstrate/DynamicLibraries`
-- `photohide.plist`：Filter，仅注入 `com.apple.mobileslideshow`
+- `layout/Library/MobileSubstrate/DynamicLibraries/photohide.plist`：Filter，仅注入 `com.apple.mobileslideshow`
 - `control`：deb 元数据
 
 ## 编译

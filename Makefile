@@ -13,3 +13,8 @@ photohide_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-incompatible-poi
 photohide_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
 include $(THEOS_MAKE_PATH)/library.mk
+
+# library.mk 只把 dylib 放进 staging；Filter plist 需随包一起打入，显式补拷到安装路径。
+internal-library-stage_::
+	@mkdir -p "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries"
+	@cp layout/Library/MobileSubstrate/DynamicLibraries/photohide.plist "$(THEOS_STAGING_DIR)/Library/MobileSubstrate/DynamicLibraries/"
