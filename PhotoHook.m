@@ -1,0 +1,77 @@
+// PhotoHook.m
+// 叠加注入 com.apple.mobileslideshow。
+// 数据源闸门（probe8 实证）：PXPhotoKitCollectionsDataSourceManager._shouldIncludeCollection:
+// 命中目标相簿时返回 NO，在生成卡片前排除；其余集合尊重系统原值。
+// 固化默认隐藏，无设置面板；只读判定，不读 ivar、不调私有 setter、不置空集合。
+
+#import <Foundation/Foundation.h>
+#import <dlfcn.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+
+typedef void (*MSHookMessageEx_t)(Class cls, SEL sel, IMP replacement, IMP *result);
+
+// PHAssetCollectionType
+#define CollectionTypeImportSession 9
+
+// PHAssetCollectionSubtype（含相册私有超大枚举）
+#define SubtypeFavorites        203   // 个人收藏
+#define SubtypeHidden           205   // 已隐藏
+#define SubtypeRecentItems      209   // 最近项目（放行）
+#define SubtypeScreenshots      211   // 截屏
+#define SubtypeImportHistory    200   // 导入项目（需叠加 type=9）
+#define SubtypeDuplicates       1000000212 // 重复项目
+#define SubtypeRecentlyDeleted  1000000201 // 最近删除（放行）
+
+static IMP g_origShouldInclude = NULL;
+
+// 向集合发一个返回 long 的 selector；不响应或抛异常统一返回 -1（不命中任何规则）。
+static long CollectionValue(id coll, SEL sel) {
+    if (!coll || ![coll respondsToSelector:sel]) return -1;
+    @try {
+        long (*send)(id, SEL) = (long (*)(id, SEL))objc_msgSend;
+        return send(coll, sel);
+    } @catch (NSException *e) {
+        return -1;
+    }
+}
+
+static BOOL IsHiddenCollection(id coll) {
+    if (!coll) return NO;
+    long subtype = CollectionValue(coll, @selector(assetCollectionSubtype));
+    long type    = CollectionValue(coll, @selector(assetCollectionType));
+
+    // 白名单优先放行
+    if (subtype == SubtypeRecentlyDeleted) return NO; // 最近删除
+    if (subtype == SubtypeRecentItems)     return NO; // 最近项目
+
+    // 黑名单隐藏
+    if (subtype == SubtypeFavorites)                              return YES; // 个人收藏
+    if (subtype == SubtypeHidden)                                 return YES; // 已隐藏
+    if (subtype == SubtypeDuplicates)                             return YES; // 重复项目
+    if (subtype == SubtypeScreenshots)                            return YES; // 截屏
+    if (type == CollectionTypeImportSession && subtype == SubtypeImportHistory) return YES; // 导入项目
+    return NO;
+}
+
+static BOOL HookShouldInclude(id self, SEL _cmd, id coll) {
+    BOOL orig = YES;
+    if (g_origShouldInclude) {
+        orig = ((BOOL (*)(id, SEL, id))g_origShouldInclude)(self, _cmd, coll);
+    }
+    if (IsHiddenCollection(coll)) return NO;
+    return orig;
+}
+
+__attribute__((constructor)) static void PhotoHideInit(void) {
+    MSHookMessageEx_t msHook = (MSHookMessageEx_t)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
+    if (!msHook) return;
+
+    Class mgr = objc_getClass("PXPhotoKitCollectionsDataSourceManager");
+    if (!mgr) return;
+
+    SEL sel = NSSelectorFromString(@"_shouldIncludeCollection:");
+    if (![mgr instancesRespondToSelector:sel]) return;
+
+    msHook(mgr, sel, (IMP)HookShouldInclude, &g_origShouldInclude);
+}
