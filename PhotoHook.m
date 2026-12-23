@@ -31,7 +31,9 @@ static IMP g_origShouldInclude = NULL;
 
 // 向集合发一个返回 long 的 selector；不响应或抛异常统一返回哨兵值。
 static long CollectionValue(id coll, SEL sel) {
-    if (!coll || ![coll respondsToSelector:sel]) return kCollectionValueUnknown;
+    if (!coll) return kCollectionValueUnknown;
+    Class cls = object_getClass(coll);
+    if (!cls || !class_respondsToSelector(cls, sel)) return kCollectionValueUnknown;
     @try {
         long (*send)(id, SEL) = (long (*)(id, SEL))objc_msgSend;
         return send(coll, sel);
