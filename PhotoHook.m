@@ -4,7 +4,6 @@
 // 命中目标相簿时返回 NO，在生成卡片前排除；其余集合尊重系统原值。
 // 固化默认隐藏，无设置面板；只读判定，不读 ivar、不调私有 setter、不置空集合。
 
-#import <Foundation/Foundation.h>
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -65,12 +64,14 @@ static BOOL IsHiddenCollection(id coll) {
 
 static BOOL HookShouldInclude(id self, SEL _cmd, id coll) {
     // 先跑原逻辑，保留上游数据源可能的副作用；再按黑白名单覆盖。
+    // 原逻辑已排除的集合直接放行，不再取集合属性（省两次消息发送）。
     BOOL orig = YES;
     if (g_origShouldInclude) {
         orig = ((BOOL (*)(id, SEL, id))g_origShouldInclude)(self, _cmd, coll);
     }
+    if (!orig) return NO;
     if (IsHiddenCollection(coll)) return NO;
-    return orig;
+    return YES;
 }
 
 __attribute__((constructor)) static void PhotoHideInit(void) {
@@ -80,8 +81,8 @@ __attribute__((constructor)) static void PhotoHideInit(void) {
     Class mgr = objc_getClass(kDataSourceManagerClass);
     if (!mgr) return;
 
-    SEL sel = NSSelectorFromString(@"_shouldIncludeCollection:");
-    if (![mgr instancesRespondToSelector:sel]) return;
+    SEL sel = sel_registerName("_shouldIncludeCollection:");
+    if (!class_respondsToSelector(mgr, sel)) return;
 
     msHook(mgr, sel, (IMP)HookShouldInclude, &g_origShouldInclude);
 }

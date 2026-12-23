@@ -5,7 +5,7 @@ Author: wkk
 Section: Tweaks
 Depends: mobilesubstrate (>= 0.9.5000)
 Architecture: iphoneos-arm64e
-Version: 1.0-7
+Version: 1.0-8
 Description: 隐藏相簿标签页系统智能相簿
  * 隐藏：个人收藏、已隐藏、重复项目、导入项目、截屏
  * 保留：最近项目、最近删除
