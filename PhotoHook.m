@@ -7,6 +7,7 @@
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <Foundation/Foundation.h>
 
 typedef void (*MSHookMessageEx_t)(Class cls, SEL sel, IMP replacement, IMP *result);
 
@@ -76,15 +77,33 @@ static BOOL HookShouldInclude(id self, SEL _cmd, id coll) {
     return YES;
 }
 
-__attribute__((constructor)) static void PhotoHideInit(void) {
+// 补装：PX 框架可能在 dylib 注入后才懒加载，构造时类不存在就永久失效。
+// 安装做成幂等函数，构造时先试一次，失败则等 bundle 加载通知再补装。
+static BOOL g_installed = NO;
+
+static BOOL PhotoHideTryInstall(void) {
+    if (g_installed) return YES;
     MSHookMessageEx_t msHook = (MSHookMessageEx_t)dlsym(RTLD_DEFAULT, "MSHookMessageEx");
-    if (!msHook) return;
+    if (!msHook) return NO;
 
     Class mgr = objc_getClass(kDataSourceManagerClass);
-    if (!mgr) return;
+    if (!mgr) return NO;
 
     SEL sel = sel_registerName("_shouldIncludeCollection:");
-    if (!class_respondsToSelector(mgr, sel)) return;
+    if (!class_respondsToSelector(mgr, sel)) return NO;
 
     msHook(mgr, sel, (IMP)HookShouldInclude, &g_origShouldInclude);
+    if (!g_origShouldInclude) return NO;
+    g_installed = YES;
+    return YES;
+}
+
+__attribute__((constructor)) static void PhotoHideInit(void) {
+    if (PhotoHideTryInstall()) return;
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSBundleDidLoadNotification
+                                                      object:nil
+                                                       queue:[NSOperationQueue mainQueue]
+                                                  usingBlock:^(__unused NSNotification *note) {
+        PhotoHideTryInstall();
+    }];
 }
