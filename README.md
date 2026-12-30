@@ -1,4 +1,16 @@
-# 隐藏系统相簿（com.wkk.photohide）
+# 隐藏系统相簿
+
+隐藏系统相簿：相册页隐藏个人收藏/已隐藏/重复项目/导入项目/截屏（thin arm64e / RootHide）
+
+## 基本信息
+
+- 包名：`com.wkk.photohide`
+- 当前版本：`1.0-9`
+- 架构：`iphoneos-arm64e`
+- 依赖：`mobilesubstrate (>= 0.9.5000)`
+- 构建：GitHub Actions，Intel 免 brew（macos-15-intel）
+
+## 详细说明
 
 叠加注入相册 App（`com.apple.mobileslideshow`），在「相簿」标签页生成卡片前排除系统智能相簿。固化默认隐藏，无设置面板；只读判定，不读 ivar、不调私有 setter、不置空集合。
 
